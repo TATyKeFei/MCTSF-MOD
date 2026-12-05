@@ -36,6 +36,7 @@ public final class StatePersistence implements AutoCloseable {
     private Submission latest;
     private boolean snapshotScheduled;
     private Map<String, JsonElement> pending = new HashMap<>();
+    private Set<String> pendingRemovals = Set.of();
     private Map<UUID, UUID> carriers = Map.of();
     private volatile IOException failure;
     private volatile long lastSuccess = System.nanoTime();
@@ -181,13 +182,15 @@ public final class StatePersistence implements AutoCloseable {
 
     public record Update(Map<String, JsonElement> records, Set<String> acquired) { }
 
-    public synchronized void submit(Map<String, JsonElement> snapshot, Map<UUID, UUID> carriers) {
+    public synchronized void submit(Map<String, JsonElement> snapshot, Map<UUID, UUID> carriers,
+                                    Set<String> removals) {
         if (closed) throw new IllegalStateException("TSF storage is closed");
         // 调用方已序列化，之后不再接触实时玩家或物品对象。
         Map<String, JsonElement> detached = new HashMap<>();
         snapshot.forEach((key, value) -> detached.put(key, value.deepCopy()));
         Map<UUID, UUID> detachedCarriers = new HashMap<>(carriers);
-        latest = new Submission(detached, detachedCarriers);
+        Set<String> detachedRemovals = new HashSet<>(removals);
+        latest = new Submission(detached, detachedCarriers, detachedRemovals);
         if (!snapshotScheduled) {
             snapshotScheduled = true;
             executor.execute(() -> {
@@ -217,22 +220,33 @@ public final class StatePersistence implements AutoCloseable {
             if (latest != null) {
                 pending = latest.records;
                 carriers = latest.carriers;
+                pendingRemovals = latest.removals;
                 latest = null;
             }
         }
         if (backend == null) {
-            if (!settings.type.equals("memory") && !strings(pending).equals(saved) && !pending.isEmpty()) {
+            Map<String, String> next = strings(pending);
+            if (!settings.type.equals("memory") && !next.equals(saved) && (!pending.isEmpty() || !saved.isEmpty())) {
                 StateStore.write(path, StateStore.json(pending));
                 saved.clear();
-                saved.putAll(strings(pending));
+                saved.putAll(next);
             }
+            pendingRemovals = Set.of();
             success();
             return pending;
         }
         Map<String, String> snapshot = strings(pending);
+        Set<String> removals = Set.copyOf(pendingRemovals);
         long started = System.nanoTime();
         Frame frame = backend.transaction((values, now) -> {
             heartbeat(values, now, false);
+            // 只删除本服拥有且不再出现在快照中的记录，避免覆盖其他服的肉体和刚重建的同 ID 记录
+            for (String key : removals) {
+                if (snapshot.containsKey(key)) continue;
+                Record record = record(values.get(key));
+                if (record == null || !settings.serverId.equals(record.home)) continue;
+                values.remove(key);
+            }
             for (var entry : snapshot.entrySet()) {
                 String key = entry.getKey();
                 JsonObject data = JsonParser.parseString(entry.getValue()).getAsJsonObject();
@@ -278,6 +292,7 @@ public final class StatePersistence implements AutoCloseable {
         revisions.putAll(frame.revisions);
         sessions.removeAll(releasing);
         releasing.clear();
+        pendingRemovals = Set.of();
         offer(frame.records, Set.of());
         lastSuccess = started;
         failure = null;
@@ -381,7 +396,7 @@ public final class StatePersistence implements AutoCloseable {
     }
 
     private record Frame(Map<String, JsonElement> records, Map<String, Long> revisions) { }
-    private record Submission(Map<String, JsonElement> records, Map<UUID, UUID> carriers) { }
+    private record Submission(Map<String, JsonElement> records, Map<UUID, UUID> carriers, Set<String> removals) { }
 
     private static final class Record {
         long revision;

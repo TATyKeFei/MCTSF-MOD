@@ -1,7 +1,9 @@
 package icu.tatyrealms.tatykefei.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import icu.tatyrealms.tatykefei.block.BodyDisplayBlockEntity;
 import icu.tatyrealms.tatykefei.client.render.BodyPreview;
+import icu.tatyrealms.tatykefei.network.BodyDisplayFoodPayload;
 import icu.tatyrealms.tatykefei.network.BodyDisplayPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -9,7 +11,11 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 public final class BodyDisplayScreen extends Screen {
     private static final long RESET_CLICK_WINDOW_MS = 1000L;
@@ -19,6 +25,8 @@ public final class BodyDisplayScreen extends Screen {
     private final ResetConfirmation resetPose = new ResetConfirmation("screen.tsf.display_reset", BodyDisplayPayload.RESET);
     private final ResetConfirmation resetPosition = new ResetConfirmation("screen.tsf.display_reset_position", BodyDisplayPayload.RESET_POSITION);
     private EditBox name;
+    private ItemStack food = ItemStack.EMPTY;
+    private FoodSlotButton foodButton;
 
     public BodyDisplayScreen(BodyDisplayPayload settings) {
         super(Component.translatable("screen.tsf.body_display"));
@@ -96,8 +104,72 @@ public final class BodyDisplayScreen extends Screen {
         int resetTop = top + 7 * ROW_HEIGHT;
         resetPose.addButton(left, resetTop, resetWidth);
         resetPosition.addButton(left + resetWidth + 4, resetTop, buttonWidth - resetWidth - 4);
+        int foodTop = top + 8 * ROW_HEIGHT + 4;
+        foodButton = addRenderableWidget(new FoodSlotButton(settings.pos(), left, foodTop, resetWidth, 20));
+        foodButton.setFood(food);
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds(left, top + 8 * ROW_HEIGHT + 4, buttonWidth, 20).build());
+                .bounds(left + resetWidth + 4, foodTop, buttonWidth - resetWidth - 4, 20).build());
+    }
+
+    public void receiveFood(BlockPos pos, ItemStack stack) {
+        if (!settings.pos().equals(pos)) {
+            return;
+        }
+        food = stack.copy();
+        if (foodButton != null) {
+            foodButton.setFood(food);
+        }
+    }
+
+    private final class FoodSlotButton extends Button {
+        private ItemStack stack = ItemStack.EMPTY;
+
+        private FoodSlotButton(BlockPos pos, int x, int y, int width, int height) {
+            super(x, y, width, height, Component.empty(),
+                    button -> ClientPlayNetworking.send(BodyDisplayFoodPayload.insert(pos, 1)), DEFAULT_NARRATION);
+            setTooltip(Tooltip.create(Component.translatable("screen.tsf.display_food_hint")));
+        }
+
+        private void setFood(ItemStack stack) {
+            this.stack = stack.copy();
+            setMessage(stack.isEmpty() ? Component.translatable("screen.tsf.display_food_empty")
+                    : Component.translatable("screen.tsf.display_food", stack.getHoverName(), stack.getCount()));
+        }
+
+        private void sendFood(int operation, int amount) {
+            ClientPlayNetworking.send(operation == BodyDisplayFoodPayload.EXTRACT
+                    ? BodyDisplayFoodPayload.extract(settings.pos(), amount)
+                    : BodyDisplayFoodPayload.insert(settings.pos(), amount));
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            extractDefaultSprite(graphics);
+            if (stack.isEmpty()) {
+                graphics.centeredText(font, Component.translatable("screen.tsf.display_food_empty"),
+                        getX() + getWidth() / 2, getY() + 6, 0xFFB5D6F4);
+                return;
+            }
+            graphics.item(stack, getX() + 3, getY() + 2);
+            if (stack.getCount() > 1) {
+                graphics.text(font, Integer.toString(stack.getCount()), getX() + 17, getY() + 9, 0xFFFFFFFF);
+            }
+            String label = font.plainSubstrByWidth(stack.getHoverName().getString(), Math.max(0, getWidth() - 26));
+            graphics.text(font, label, getX() + 23, getY() + 6, 0xFFE6F2FF);
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            int amount = event.hasShiftDown() ? Integer.MAX_VALUE : 1;
+            sendFood(event.button() == InputConstants.MOUSE_BUTTON_RIGHT
+                    ? BodyDisplayFoodPayload.EXTRACT : BodyDisplayFoodPayload.INSERT, amount);
+        }
+
+        @Override
+        protected boolean isValidClickButton(MouseButtonInfo info) {
+            return info.button() == InputConstants.MOUSE_BUTTON_LEFT
+                    || info.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        }
     }
 
     @Override

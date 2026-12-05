@@ -5,10 +5,13 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.StringUtil;
+import net.minecraft.world.Containers;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -29,6 +32,7 @@ public final class BodyDisplayBlockEntity extends BlockEntity {
     private float horizontalOffset;
     private float verticalOffset;
     private float depthOffset;
+    private ItemStack food = ItemStack.EMPTY;
 
     public BodyDisplayBlockEntity(BlockPos pos, BlockState state) {
         super(TYPE, pos, state);
@@ -89,6 +93,38 @@ public final class BodyDisplayBlockEntity extends BlockEntity {
         return Float.isFinite(offset) ? Math.clamp(offset, -limit, limit) : 0;
     }
 
+    public ItemStack food() {
+        return food.copy();
+    }
+
+    public boolean acceptsFood(ItemStack stack) {
+        return !stack.isEmpty() && stack.get(DataComponents.FOOD) != null;
+    }
+
+    public void setFood(ItemStack stack) {
+        if (!acceptsFood(stack)) {
+            food = ItemStack.EMPTY;
+        } else {
+            food = stack.copyWithCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
+        }
+        setChanged();
+    }
+
+    /** 取出指定数量的食物，返回实际取出的部分。 */
+    public ItemStack takeFood(int count) {
+        if (food.isEmpty() || count <= 0) {
+            return ItemStack.EMPTY;
+        }
+        int taken = Math.min(count, food.getCount());
+        ItemStack result = food.copyWithCount(taken);
+        food.shrink(taken);
+        if (food.isEmpty()) {
+            food = ItemStack.EMPTY;
+        }
+        setChanged();
+        return result;
+    }
+
     public boolean hideStand() {
         return getBlockState().getValue(BodyDisplayBlock.HIDDEN);
     }
@@ -121,6 +157,7 @@ public final class BodyDisplayBlockEntity extends BlockEntity {
         output.putFloat("horizontal_offset", horizontalOffset);
         output.putFloat("vertical_offset", verticalOffset);
         output.putFloat("depth_offset", depthOffset);
+        output.store("food", ItemStack.OPTIONAL_CODEC, food);
     }
 
     @Override
@@ -134,6 +171,19 @@ public final class BodyDisplayBlockEntity extends BlockEntity {
         horizontalOffset = clampOffset(input.getFloatOr("horizontal_offset", 0), BodyDisplayBlock.MAX_HORIZONTAL_OFFSET);
         verticalOffset = clampOffset(input.getFloatOr("vertical_offset", 0), BodyDisplayBlock.MAX_VERTICAL_OFFSET);
         depthOffset = clampOffset(input.getFloatOr("depth_offset", 0), BodyDisplayBlock.MAX_DEPTH_OFFSET);
+        food = input.read("food", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        if (!acceptsFood(food)) {
+            food = ItemStack.EMPTY;
+        }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level != null && !food.isEmpty()) {
+            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, food);
+            food = ItemStack.EMPTY;
+        }
     }
 
     @Override

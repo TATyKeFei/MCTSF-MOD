@@ -37,6 +37,7 @@ import net.fabricmc.fabric.api.networking.v1.FabricServerConfigurationPacketList
 import icu.tatyrealms.tatykefei.block.BodyDisplayBlock;
 import icu.tatyrealms.tatykefei.block.BodyDisplayBlockEntity;
 import icu.tatyrealms.tatykefei.network.BodyDisplayPayload;
+import icu.tatyrealms.tatykefei.network.BodyDisplayFoodPayload;
 import icu.tatyrealms.tatykefei.state.EmptyBodyHolder;
 import icu.tatyrealms.tatykefei.state.Form;
 import net.fabricmc.api.ModInitializer;
@@ -102,6 +103,8 @@ public final class TSF implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(BodyDragPayload.TYPE, BodyDragPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(BodyDisplayPayload.TYPE, BodyDisplayPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BodyDisplayPayload.TYPE, BodyDisplayPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(BodyDisplayFoodPayload.TYPE, BodyDisplayFoodPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(BodyDisplayFoodPayload.TYPE, BodyDisplayFoodPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SettingsPayload.TYPE, SettingsPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BodyPickingPayload.TYPE, BodyPickingPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SettingsPayload.TYPE, SettingsPayload.CODEC);
@@ -116,6 +119,8 @@ public final class TSF implements ModInitializer {
                 (payload, context) -> BodyManager.get().dragBody(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(BodyDisplayPayload.TYPE,
                 (payload, context) -> BodyManager.get().configureDisplay(context.player(), payload));
+        ServerPlayNetworking.registerGlobalReceiver(BodyDisplayFoodPayload.TYPE,
+                (payload, context) -> BodyManager.get().configureDisplayFood(context.player(), payload));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             try {
                 TSFServerConfig.reload();

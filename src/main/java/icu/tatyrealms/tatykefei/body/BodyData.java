@@ -13,6 +13,8 @@ public class BodyData {
     public float health = 20;
     public int food = 20;
     public float saturation = 5;
+    public float foodExhaustion;
+    public int foodTickTimer;
     public float experienceProgress;
     public int experienceLevel;
     public int totalExperience;

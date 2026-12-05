@@ -19,6 +19,7 @@ import com.google.gson.JsonElement;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
 import icu.tatyrealms.tatykefei.TSF;
+import icu.tatyrealms.tatykefei.block.BodyDisplayBlockEntity;
 import icu.tatyrealms.tatykefei.config.TSFServerConfig;
 import icu.tatyrealms.tatykefei.compat.trinkets.TrinketsCompat;
 import icu.tatyrealms.tatykefei.compat.needsofnature.NeedsOfNatureCompat;
@@ -39,6 +40,7 @@ import icu.tatyrealms.tatykefei.network.Action;
 import icu.tatyrealms.tatykefei.network.ActionPayload;
 import icu.tatyrealms.tatykefei.network.AnimationPayload;
 import icu.tatyrealms.tatykefei.network.BodyAnimation;
+import icu.tatyrealms.tatykefei.network.BodyDisplayFoodPayload;
 import icu.tatyrealms.tatykefei.network.StatePayload;
 import icu.tatyrealms.tatykefei.network.VisualState;
 import icu.tatyrealms.tatykefei.network.ObserverInventory;
@@ -78,12 +80,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Prediction;
 import net.minecraft.util.StringUtil;
 import net.minecraft.util.Util;
+import net.minecraft.world.Containers;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -91,6 +96,7 @@ import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.component.CustomData;
@@ -122,6 +128,8 @@ public final class BodyManager {
     private final BodyProfileLookup bodyProfiles;
     private boolean storageTimersReady;
     private final Map<UUID, Body> storageLocalBodies = new HashMap<>();
+    /** 已饿死但尚未从共享存储删除的肉体，避免旧同步包把它重新加载回来。 */
+    private final Set<UUID> removedBodies = new HashSet<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<UUID, HypnosisSession> hypnosisSessions = new HashMap<>();
     private final Map<UUID, ItemEntity> slimeBottleDrops = new HashMap<>();
@@ -234,6 +242,8 @@ public final class BodyManager {
             Body body = new Body();
             body.storageServer = statePersistence.serverId();
             body.id = id;
+            // 饿死后重新生成的肉体可能沿用 homeBody 的 ID，需要撤销待删除状态
+            removedBodies.remove(id);
             storageLocalBodies.put(id, body);
             body.owner = player.getUUID();
             body.name = player.getGameProfile().name();
@@ -1919,6 +1929,10 @@ public final class BodyManager {
         bodyRigs.configure(player, payload, localBodies());
     }
 
+    public void configureDisplayFood(ServerPlayer player, BodyDisplayFoodPayload payload) {
+        bodyRigs.configureFood(player, payload);
+    }
+
     public void removeDisplay(ServerLevel level, BlockPos pos) {
         bodyRigs.removeDisplay(level, pos, localBodies().values());
     }
@@ -3026,6 +3040,8 @@ public final class BodyManager {
                 body.health = 20;
                 body.food = 20;
                 body.saturation = 5;
+                body.foodExhaustion = 0;
+                body.foodTickTimer = 0;
                 body.foodData = null;
                 body.effects = null;
                 body.absorption = 0;
@@ -3147,6 +3163,7 @@ public final class BodyManager {
         boolean recoveryChanged = false;
         bodyRigs.tick(server, localBodies(), bodyEntities);
         updateBodyPositions();
+        tickEmptyBodyHunger();
         updateSkinDrops();
         for (UUID id : List.copyOf(pendingProjections)) {
             pendingProjections.remove(id);
@@ -3542,6 +3559,127 @@ public final class BodyManager {
         natureBodies.put(player.getUUID(), next);
     }
 
+    /** 空肉体按原版 FoodData 规则消耗饥饿值，展示架上的食物会自动喂食。 */
+    private void tickEmptyBodyHunger() {
+        int seconds = TSFServerConfig.get().emptyBodyHungerSeconds;
+        boolean feedingTick = ticks % 20 == 0;
+        for (var entry : List.copyOf(bodyEntities.entrySet())) {
+            Body body = store.bodies.get(entry.getKey());
+            Entity entity = entry.getValue();
+            if (body == null || !local(body) || body.occupant != null || body.skinPlaced || entity.isRemoved()
+                    || !(entity.level() instanceof ServerLevel level)) {
+                continue;
+            }
+            if (seconds > 0 && body.displayMounted && feedingTick) {
+                feedDisplayedBody(body, level);
+            }
+            if (seconds > 0) {
+                tickBodyHunger(body, level, seconds);
+                if (body.health <= 0) {
+                    starveBody(body, level);
+                }
+            }
+        }
+    }
+
+    private void feedDisplayedBody(Body body, ServerLevel level) {
+        if (body.food >= 18) {
+            return;
+        }
+        if (!(level.getBlockEntity(BlockPos.of(body.displayPosition)) instanceof BodyDisplayBlockEntity display)) {
+            return;
+        }
+        ItemStack stack = display.food();
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food == null) {
+            return;
+        }
+        body.food = Math.min(20, body.food + food.nutrition());
+        body.saturation = Math.min(body.food, body.saturation + food.saturation());
+        display.takeFood(1);
+        bodyRigs.foodChanged(display);
+    }
+
+    private void tickBodyHunger(Body body, ServerLevel level, int seconds) {
+        // 按正常活动玩家的平均消耗折算，默认 40 秒消耗 1 点饥饿值
+        body.foodExhaustion = Math.min(body.foodExhaustion + 4.0F / (seconds * 20.0F), 40.0F);
+        if (body.foodExhaustion > 4.0F) {
+            body.foodExhaustion -= 4.0F;
+            if (body.saturation > 0) {
+                body.saturation = Math.max(body.saturation - 1.0F, 0.0F);
+            } else if (level.getDifficulty() != Difficulty.PEACEFUL) {
+                body.food = Math.max(body.food - 1, 0);
+            }
+        }
+        float maxHealth = 20.0F;
+        boolean naturalRegen = level.getGameRules().get(GameRules.NATURAL_HEALTH_REGENERATION);
+        if (naturalRegen && body.saturation > 0 && body.health < maxHealth && body.food >= 20) {
+            body.foodTickTimer++;
+            if (body.foodTickTimer >= 10) {
+                float saturationSpent = Math.min(body.saturation, 6.0F);
+                body.health = Math.min(maxHealth, body.health + saturationSpent / 6.0F);
+                body.foodExhaustion = Math.min(body.foodExhaustion + saturationSpent, 40.0F);
+                body.foodTickTimer = 0;
+            }
+        } else if (naturalRegen && body.food >= 18 && body.health < maxHealth) {
+            body.foodTickTimer++;
+            if (body.foodTickTimer >= 80) {
+                body.health = Math.min(maxHealth, body.health + 1.0F);
+                body.foodExhaustion = Math.min(body.foodExhaustion + 6.0F, 40.0F);
+                body.foodTickTimer = 0;
+            }
+        } else if (body.food <= 0) {
+            body.foodTickTimer++;
+            if (body.foodTickTimer >= 80) {
+                Difficulty difficulty = level.getDifficulty();
+                if (body.health > 10.0F || difficulty == Difficulty.HARD
+                        || body.health > 1.0F && difficulty == Difficulty.NORMAL) {
+                    body.health = Math.max(body.health - 1.0F, 0.0F);
+                }
+                body.foodTickTimer = 0;
+            }
+        } else {
+            body.foodTickTimer = 0;
+        }
+    }
+
+    /** 饿死后肉体消失，背包、饰品、皮物层和经验掉落在原地。 */
+    private void starveBody(Body body, ServerLevel level) {
+        Vec3 position = new Vec3(body.x, body.y, body.z);
+        for (JsonElement json : body.inventory) {
+            dropStarvedItem(level, position, json);
+        }
+        for (JsonElement json : body.accessories.values()) {
+            dropStarvedItem(level, position, json);
+        }
+        for (JsonElement json : body.skinLayers) {
+            dropStarvedItem(level, position, json);
+        }
+        if (body.totalExperience > 0) {
+            ExperienceOrb.award(level, position, body.totalExperience);
+        }
+        ServerPlayer owner = body.owner == null ? null : server.getPlayerList().getPlayer(body.owner);
+        removeBodyEntity(body);
+        store.bodies.remove(body.id);
+        storageLocalBodies.remove(body.id);
+        // 只有共享存储的旧同步帧需要屏蔽，文件和内存模式在本地直接生效
+        if (statePersistence.shared()) {
+            removedBodies.add(body.id);
+        }
+        if (owner != null) {
+            message(owner, "body_starved");
+        }
+        changed();
+        submitSave();
+    }
+
+    private void dropStarvedItem(ServerLevel level, Vec3 position, JsonElement json) {
+        ItemStack stack = decodeItem(json);
+        if (!stack.isEmpty()) {
+            Containers.dropItemStack(level, position.x, position.y + 0.5, position.z, stack);
+        }
+    }
+
     private void updateBodyPositions() {
         for (var entry : List.copyOf(bodyEntities.entrySet())) {
             Body body = store.bodies.get(entry.getKey());
@@ -3624,7 +3762,9 @@ public final class BodyManager {
                 }
             });
         }
-        statePersistence.submit(records, carriers);
+        Set<String> removals = new HashSet<>();
+        removedBodies.forEach(id -> removals.add("b:" + id));
+        statePersistence.submit(records, carriers, removals);
     }
 
     public CompletableFuture<Void> prepareLogin(UUID player) { return statePersistence.claim(player); }
@@ -3643,6 +3783,7 @@ public final class BodyManager {
     private void registerBody(Body body) {
         body.storageServer = statePersistence.serverId();
         store.bodies.put(body.id, body);
+        removedBodies.remove(body.id);
         storageLocalBodies.put(body.id, body);
     }
 
@@ -3657,6 +3798,9 @@ public final class BodyManager {
             if (update.acquired().contains("p:" + id) || !wasLocal || !statePersistence.serverId().equals(state.storageServer)) store.players.put(id, state);
         });
         incoming.bodies.forEach((id, body) -> {
+            if (removedBodies.contains(id)) {
+                return;
+            }
             Body previous = store.bodies.get(id);
             if (previous != null && local(previous) && !local(body)) {
                 Entity entity = bodyEntities.remove(id);
@@ -3669,6 +3813,8 @@ public final class BodyManager {
                 else storageLocalBodies.remove(id);
             }
         });
+        // 后端记录已经消失说明删除完成，后续同步包不会再带回这些肉体
+        removedBodies.removeIf(id -> !update.records().containsKey("b:" + id));
         invalidateSkinLayers();
     }
 

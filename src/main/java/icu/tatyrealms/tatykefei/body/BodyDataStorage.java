@@ -52,7 +52,8 @@ public final class BodyDataStorage {
                 new ArrayList<>(player.getActiveEffects())).getOrThrow();
         TagValueOutput food = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
         player.getFoodData().addAdditionalSaveData(food);
-        JsonElement foodData = CompoundTag.CODEC.encodeStart(JsonOps.INSTANCE, food.buildResult()).getOrThrow();
+        CompoundTag foodTag = food.buildResult();
+        JsonElement foodData = CompoundTag.CODEC.encodeStart(JsonOps.INSTANCE, foodTag).getOrThrow();
 
         data.inventory = inventory;
         data.accessories = accessories;
@@ -62,6 +63,8 @@ public final class BodyDataStorage {
         data.health = player.getHealth();
         data.food = player.getFoodData().getFoodLevel();
         data.saturation = player.getFoodData().getSaturationLevel();
+        data.foodExhaustion = foodTag.getFloatOr("foodExhaustionLevel", 0);
+        data.foodTickTimer = foodTag.getIntOr("foodTickTimer", 0);
         data.experienceProgress = player.experienceProgress;
         data.experienceLevel = player.experienceLevel;
         data.totalExperience = player.totalExperience;
@@ -93,6 +96,8 @@ public final class BodyDataStorage {
                 : CompoundTag.CODEC.parse(JsonOps.INSTANCE, data.foodData).getOrThrow();
         food.putInt("foodLevel", data.food);
         food.putFloat("foodSaturationLevel", data.saturation);
+        food.putFloat("foodExhaustionLevel", data.foodExhaustion);
+        food.putInt("foodTickTimer", data.foodTickTimer);
         Map<Identifier, Integer> cooldowns = new HashMap<>();
         data.itemCooldowns.forEach((name, remaining) -> cooldowns.put(Identifier.parse(name), remaining));
         return new Prepared(data, inventory, accessories, attributes, effects, food, cooldowns);

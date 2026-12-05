@@ -21,6 +21,8 @@ gameplay:
   client-skin-lookup: false
   # 新装瓶时添加精液来源标签；关闭后已生成的标签仍保留
   nature-liquid-source-labels: true
+  # 空肉体每消耗 1 点饥饿值所需秒数，默认约等于原版正常活动玩家，0 关闭
+  empty-body-hunger-seconds: 40
 
 # 存储和同步参数修改后需要重启
 # 同步范围为 TSF 数据，原版背包和世界文件需要独立的同步方案
