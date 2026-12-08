@@ -101,15 +101,6 @@ public final class BodyDisplayBlockEntity extends BlockEntity {
         return !stack.isEmpty() && stack.get(DataComponents.FOOD) != null;
     }
 
-    public void setFood(ItemStack stack) {
-        if (!acceptsFood(stack)) {
-            food = ItemStack.EMPTY;
-        } else {
-            food = stack.copyWithCount(Math.min(stack.getCount(), stack.getMaxStackSize()));
-        }
-        setChanged();
-    }
-
     /** 取出指定数量的食物，返回实际取出的部分。 */
     public ItemStack takeFood(int count) {
         if (food.isEmpty() || count <= 0) {

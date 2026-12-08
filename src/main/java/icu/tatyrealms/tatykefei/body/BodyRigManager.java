@@ -6,7 +6,6 @@ import icu.tatyrealms.tatykefei.config.TSFServerConfig;
 import icu.tatyrealms.tatykefei.block.BodyDisplayBlock;
 import icu.tatyrealms.tatykefei.block.BodyDisplayBlockEntity;
 import icu.tatyrealms.tatykefei.network.BodyDragPayload;
-import icu.tatyrealms.tatykefei.network.BodyDisplayFoodPayload;
 import icu.tatyrealms.tatykefei.network.BodyDisplayPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import java.util.ArrayList;
@@ -23,12 +22,12 @@ import java.util.concurrent.Future;
 import org.slf4j.LoggerFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.util.Prediction;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.Mannequin;
@@ -168,7 +167,6 @@ public final class BodyRigManager implements AutoCloseable {
         ServerPlayNetworking.send(player, new BodyDisplayPayload(pos, operation, settings.showName(),
                 settings.poseable(), settings.showCape(), settings.hideStand(), entity == null ? -1 : entity.getId(),
                 settings.face(), settings.displayName(), 0));
-        ServerPlayNetworking.send(player, BodyDisplayFoodPayload.sync(pos, settings.food()));
     }
 
     public void configure(ServerPlayer player, BodyDisplayPayload payload, Map<UUID, Body> bodies) {
@@ -212,7 +210,16 @@ public final class BodyRigManager implements AutoCloseable {
                 }
             }
         } else if (body != null && body.id.equals(session.body)) {
-            if (payload.operation() == BodyDisplayPayload.RESET && settings.poseable()) {
+            if (payload.operation() == BodyDisplayPayload.OPEN_INVENTORY && canOpenInventory(player, session, body)) {
+                manager.migrateDisplayFood(body, session.level);
+                BodyInventory inventory = new BodyInventory(manager, body, viewer ->
+                        viewer instanceof ServerPlayer serverPlayer && canOpenInventory(serverPlayer, session, body));
+                player.openMenu(new SimpleMenuProvider((containerId, playerInventory, viewer) ->
+                        new BodyInventoryMenu(containerId, playerInventory, inventory),
+                        Component.translatable("screen.tsf.body_inventory", body.name)));
+                menus.remove(player.getUUID());
+                return;
+            } else if (payload.operation() == BodyDisplayPayload.RESET && settings.poseable()) {
                 endEditors(body);
                 body.rigPose = defaultPose(body);
                 Entity entity = body.entityId == null ? null : player.level().getEntity(body.entityId);
@@ -242,20 +249,13 @@ public final class BodyRigManager implements AutoCloseable {
         sendSettings(player, session.pos, body, BodyDisplayPayload.SNAPSHOT);
     }
 
-    public void configureFood(ServerPlayer player, BodyDisplayFoodPayload payload) {
-        DisplaySession session = menus.get(player.getUUID());
-        if (session == null || session.level != player.level() || !session.pos.equals(payload.pos())
-                || !canConfigure(player, session.pos)) {
-            return;
-        }
-        BodyDisplayBlockEntity display = settings(player.level(), session.pos);
-        if (payload.operation() == BodyDisplayFoodPayload.INSERT) {
-            insertFood(player, display, Math.max(1, payload.amount()));
-            foodChanged(display);
-        } else if (payload.operation() == BodyDisplayFoodPayload.EXTRACT) {
-            extractFood(player, display, Math.max(1, payload.amount()));
-            foodChanged(display);
-        }
+    private boolean canOpenInventory(ServerPlayer player, DisplaySession session, Body body) {
+        return player.level() == session.level && canConfigure(player, session.pos)
+                && manager.isAvailableBody(body) && body.occupant == null && !body.skinPlaced
+                && body.displayMounted && body.displayPosition == session.pos.asLong()
+                && body.dimension.equals(session.level.dimension().identifier().toString())
+                && body.entityId != null && session.level.getEntity(body.entityId) instanceof Mannequin entity
+                && !entity.isRemoved();
     }
 
     private void refreshMenus(ServerLevel level, BlockPos pos) {
@@ -272,91 +272,6 @@ public final class BodyRigManager implements AutoCloseable {
                 sendSettings(viewer, pos, null, BodyDisplayPayload.SNAPSHOT);
             }
         }
-    }
-
-    /** 食物数量变化后同步给正在查看该展示架的玩家。 */
-    public void foodChanged(BodyDisplayBlockEntity display) {
-        BlockPos pos = display.getBlockPos();
-        for (var entry : List.copyOf(menus.entrySet())) {
-            DisplaySession session = entry.getValue();
-            if (session.level != display.getLevel() || !session.pos.equals(pos)) {
-                continue;
-            }
-            ServerPlayer viewer = session.level.getServer().getPlayerList().getPlayer(entry.getKey());
-            if (viewer != null) {
-                ServerPlayNetworking.send(viewer, BodyDisplayFoodPayload.sync(pos, display.food()));
-            }
-        }
-    }
-
-    private static void insertFood(ServerPlayer player, BodyDisplayBlockEntity display, int amount) {
-        ItemStack current = display.food();
-        ItemStack source = findFood(player, current);
-        if (source.isEmpty()) {
-            BodyManager.message(player, "display_food_missing");
-            return;
-        }
-        if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, source)) {
-            BodyManager.message(player, "display_food_mismatch");
-            return;
-        }
-        int maxStack = current.isEmpty() ? source.getMaxStackSize() : current.getMaxStackSize();
-        int move = Math.min(source.getCount(), Math.min(maxStack - current.getCount(), amount));
-        if (move <= 0) {
-            BodyManager.message(player, "display_food_full");
-            return;
-        }
-        if (current.isEmpty()) {
-            display.setFood(source.copyWithCount(move));
-        } else {
-            current.grow(move);
-            display.setFood(current);
-        }
-        source.shrink(move);
-        player.getInventory().setChanged();
-        player.containerMenu.broadcastChanges();
-    }
-
-    private static void extractFood(ServerPlayer player, BodyDisplayBlockEntity display, int amount) {
-        ItemStack food = display.food();
-        if (food.isEmpty()) {
-            return;
-        }
-        ItemStack extracted = display.takeFood(Math.min(food.getCount(), amount));
-        if (!player.getInventory().add(extracted)) {
-            player.drop(extracted, false, Prediction.SERVER_ONLY);
-        }
-        player.getInventory().setChanged();
-        player.containerMenu.broadcastChanges();
-    }
-
-    private static ItemStack findFood(ServerPlayer player, ItemStack current) {
-        ItemStack fallback = ItemStack.EMPTY;
-        ItemStack held = player.getMainHandItem();
-        if (isFood(held)) {
-            if (current.isEmpty() || ItemStack.isSameItemSameComponents(current, held)) {
-                return held;
-            }
-            fallback = held;
-        }
-        var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (!isFood(stack)) {
-                continue;
-            }
-            if (current.isEmpty() || ItemStack.isSameItemSameComponents(current, stack)) {
-                return stack;
-            }
-            if (fallback.isEmpty()) {
-                fallback = stack;
-            }
-        }
-        return fallback;
-    }
-
-    private static boolean isFood(ItemStack stack) {
-        return !stack.isEmpty() && stack.get(DataComponents.FOOD) != null;
     }
 
     private void transformDisplay(ServerPlayer player, BodyDisplayPayload payload, Map<UUID, Body> bodies) {

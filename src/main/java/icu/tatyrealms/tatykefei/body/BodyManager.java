@@ -40,7 +40,6 @@ import icu.tatyrealms.tatykefei.network.Action;
 import icu.tatyrealms.tatykefei.network.ActionPayload;
 import icu.tatyrealms.tatykefei.network.AnimationPayload;
 import icu.tatyrealms.tatykefei.network.BodyAnimation;
-import icu.tatyrealms.tatykefei.network.BodyDisplayFoodPayload;
 import icu.tatyrealms.tatykefei.network.StatePayload;
 import icu.tatyrealms.tatykefei.network.VisualState;
 import icu.tatyrealms.tatykefei.network.ObserverInventory;
@@ -81,6 +80,7 @@ import net.minecraft.util.Prediction;
 import net.minecraft.util.StringUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.Containers;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -1929,10 +1929,6 @@ public final class BodyManager {
         bodyRigs.configure(player, payload, localBodies());
     }
 
-    public void configureDisplayFood(ServerPlayer player, BodyDisplayFoodPayload payload) {
-        bodyRigs.configureFood(player, payload);
-    }
-
     public void removeDisplay(ServerLevel level, BlockPos pos) {
         bodyRigs.removeDisplay(level, pos, localBodies().values());
     }
@@ -1947,6 +1943,31 @@ public final class BodyManager {
 
     void rigChanged() {
         save();
+    }
+
+    boolean isAvailableBody(Body body) {
+        return local(body) && store.bodies.get(body.id) == body;
+    }
+
+    void bodyInventoryChanged(Body body) {
+        Entity entity = body.entityId == null ? null : level(body.dimension).getEntity(body.entityId);
+        if (entity instanceof Mannequin mannequin && body.occupant == null && !body.skinPlaced) {
+            applyBodyInventory(body, mannequin);
+        }
+        save();
+    }
+
+    private void applyBodyInventory(Body body, Mannequin mannequin) {
+        if (!body.skinPlaced) {
+            for (var entry : Inventory.EQUIPMENT_SLOT_MAPPING.int2ObjectEntrySet()) {
+                int slot = entry.getIntKey();
+                mannequin.setItemSlot(entry.getValue(), slot < body.inventory.size()
+                        ? decodeItem(body.inventory.get(slot)) : ItemStack.EMPTY);
+            }
+            mannequin.setItemSlot(EquipmentSlot.MAINHAND, body.selectedSlot >= 0 && body.selectedSlot < body.inventory.size()
+                    ? decodeItem(body.inventory.get(body.selectedSlot)) : ItemStack.EMPTY);
+        }
+        refreshEquipmentProfiles(mannequin);
     }
 
     private void consumePlacedItem(ServerPlayer player, UseOnContext context) {
@@ -2621,7 +2642,7 @@ public final class BodyManager {
         return true;
     }
 
-    private JsonElement encodeItem(ItemStack stack) {
+    JsonElement encodeItem(ItemStack stack) {
         return ItemStack.OPTIONAL_CODEC.encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), stack).getOrThrow();
     }
 
@@ -2723,7 +2744,7 @@ public final class BodyManager {
                                         boolean mayFly, boolean flying, boolean invulnerable, boolean noGravity) {
     }
 
-    private ItemStack decodeItem(JsonElement json) {
+    ItemStack decodeItem(JsonElement json) {
         return ItemStack.OPTIONAL_CODEC.parse(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), json).getOrThrow();
     }
 
@@ -2898,18 +2919,7 @@ public final class BodyManager {
         mannequin.noPhysics = false;
         mannequin.setPos(destination);
         locate(body, mannequin);
-        for (var entry : Inventory.EQUIPMENT_SLOT_MAPPING.int2ObjectEntrySet()) {
-            if (body.skinPlaced) {
-                break;
-            }
-            if (entry.getIntKey() < body.inventory.size()) {
-                mannequin.setItemSlot(entry.getValue(), decodeItem(body.inventory.get(entry.getIntKey())));
-            }
-        }
-        if (!body.skinPlaced && body.selectedSlot < body.inventory.size()) {
-            mannequin.setItemSlot(EquipmentSlot.MAINHAND, decodeItem(body.inventory.get(body.selectedSlot)));
-        }
-        refreshEquipmentProfiles(mannequin);
+        applyBodyInventory(body, mannequin);
         body.entityId = mannequin.getUUID();
         bodyRigs.prepare(body, mannequin);
         if (!level.addFreshEntity(mannequin)) {
@@ -3559,7 +3569,6 @@ public final class BodyManager {
         natureBodies.put(player.getUUID(), next);
     }
 
-    /** 空肉体按原版 FoodData 规则消耗饥饿值，展示架上的食物会自动喂食。 */
     private void tickEmptyBodyHunger() {
         int seconds = TSFServerConfig.get().emptyBodyHungerSeconds;
         boolean feedingTick = ticks % 20 == 0;
@@ -3570,8 +3579,11 @@ public final class BodyManager {
                     || !(entity.level() instanceof ServerLevel level)) {
                 continue;
             }
-            if (seconds > 0 && body.displayMounted && feedingTick) {
-                feedDisplayedBody(body, level);
+            if (body.displayMounted && feedingTick) {
+                migrateDisplayFood(body, level);
+                if (seconds > 0) {
+                    feedDisplayedBody(body);
+                }
             }
             if (seconds > 0) {
                 tickBodyHunger(body, level, seconds);
@@ -3582,22 +3594,51 @@ public final class BodyManager {
         }
     }
 
-    private void feedDisplayedBody(Body body, ServerLevel level) {
+    void migrateDisplayFood(Body body, ServerLevel level) {
+        BlockPos pos = BlockPos.of(body.displayPosition);
+        if (!(level.getBlockEntity(pos) instanceof BodyDisplayBlockEntity display) || display.food().isEmpty()) {
+            return;
+        }
+        SimpleContainer inventory = new SimpleContainer(Inventory.INVENTORY_SIZE);
+        for (int slot = 0; slot < Math.min(body.inventory.size(), Inventory.INVENTORY_SIZE); slot++) {
+            inventory.setItem(slot, decodeItem(body.inventory.get(slot)));
+        }
+        ItemStack remainder = inventory.addItem(display.food());
+        List<JsonElement> items = new ArrayList<>(body.inventory);
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            JsonElement encoded = encodeItem(inventory.getItem(slot));
+            if (slot < items.size()) {
+                items.set(slot, encoded);
+            } else {
+                items.add(encoded);
+            }
+        }
+        body.inventory = items;
+        display.takeFood(Integer.MAX_VALUE);
+        if (!remainder.isEmpty()) {
+            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, remainder);
+        }
+        bodyInventoryChanged(body);
+    }
+
+    private void feedDisplayedBody(Body body) {
         if (body.food >= 18) {
             return;
         }
-        if (!(level.getBlockEntity(BlockPos.of(body.displayPosition)) instanceof BodyDisplayBlockEntity display)) {
+        for (int slot = 0; slot < body.inventory.size(); slot++) {
+            ItemStack stack = decodeItem(body.inventory.get(slot));
+            FoodProperties food = stack.get(DataComponents.FOOD);
+            if (stack.isEmpty() || food == null) {
+                continue;
+            }
+            stack.shrink(1);
+            JsonElement encoded = encodeItem(stack);
+            body.food = Math.min(20, body.food + food.nutrition());
+            body.saturation = Math.min(body.food, body.saturation + food.saturation());
+            body.inventory.set(slot, encoded);
+            bodyInventoryChanged(body);
             return;
         }
-        ItemStack stack = display.food();
-        FoodProperties food = stack.get(DataComponents.FOOD);
-        if (food == null) {
-            return;
-        }
-        body.food = Math.min(20, body.food + food.nutrition());
-        body.saturation = Math.min(body.food, body.saturation + food.saturation());
-        display.takeFood(1);
-        bodyRigs.foodChanged(display);
     }
 
     private void tickBodyHunger(Body body, ServerLevel level, int seconds) {

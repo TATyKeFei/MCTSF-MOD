@@ -13,7 +13,8 @@ import icu.tatyrealms.tatykefei.client.screen.PhoneScreen;
 import icu.tatyrealms.tatykefei.client.screen.SkinLayersScreen;
 import icu.tatyrealms.tatykefei.client.screen.TSFSettingsScreen;
 import icu.tatyrealms.tatykefei.client.screen.BodyDisplayScreen;
-import icu.tatyrealms.tatykefei.network.BodyDisplayFoodPayload;
+import icu.tatyrealms.tatykefei.body.BodyInventoryMenu;
+import icu.tatyrealms.tatykefei.client.screen.BodyInventoryScreen;
 import icu.tatyrealms.tatykefei.network.BodyDisplayPayload;
 import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -43,6 +44,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.special.SpecialModelRenderers;
 import net.minecraft.world.entity.EntityTypes;
@@ -58,6 +60,7 @@ public final class TSFClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        MenuScreens.register(BodyInventoryMenu.TYPE, BodyInventoryScreen::new);
         NeedsOfNatureClientCompat.initialize();
         PunchyClientCompat.initialize();
         PunchyMovesClientCompat.initialize();
@@ -85,12 +88,6 @@ public final class TSFClient implements ClientModInitializer {
                 }
             } else if (payload.operation() == BodyDisplayPayload.OPEN) {
                 context.client().gui.setScreen(new BodyDisplayScreen(payload));
-            }
-        });
-        ClientPlayNetworking.registerGlobalReceiver(BodyDisplayFoodPayload.TYPE, (payload, context) -> {
-            if (payload.operation() == BodyDisplayFoodPayload.SYNC
-                    && context.client().gui.screen() instanceof BodyDisplayScreen screen) {
-                screen.receiveFood(payload.pos(), payload.stack());
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(SkinLayersPayload.TYPE, (payload, context) -> {

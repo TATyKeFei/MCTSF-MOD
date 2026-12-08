@@ -26,6 +26,7 @@ public record BodyDisplayPayload(BlockPos pos, int operation, boolean showName, 
     public static final int RESET_POSITION = 13;
     public static final int ROTATE_X = 14;
     public static final int ROTATE_Y = 15;
+    public static final int OPEN_INVENTORY = 16;
     public static final Type<BodyDisplayPayload> TYPE = new Type<>(TSF.id("body_display"));
     public static final StreamCodec<FriendlyByteBuf, BodyDisplayPayload> CODEC = CustomPacketPayload.codec(
             (payload, buffer) -> {
