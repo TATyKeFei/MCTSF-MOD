@@ -2,6 +2,7 @@ package icu.tatyrealms.tatykefei.block;
 
 import icu.tatyrealms.tatykefei.TSF;
 import icu.tatyrealms.tatykefei.body.BodyManager;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -41,6 +42,8 @@ public final class BodyDisplayBlock extends FaceAttachedHorizontalDirectionalBlo
     public static final float MAX_DEPTH_OFFSET = 0.6F;
     public static final BooleanProperty HIDDEN = BooleanProperty.create("hidden");
     public static final BooleanProperty OCCUPIED = BooleanProperty.create("occupied");
+    private static final Map<AttachFace, Map<Direction, VoxelShape>> SHAPES = Shapes.rotateAttachFace(
+            Shapes.or(Block.box(2, 2, 14, 14, 14, 16), Block.box(7, 7, 6, 9, 9, 14)));
     public static final BodyDisplayBlock INSTANCE = register();
 
     private static BodyDisplayBlock register() {
@@ -93,16 +96,7 @@ public final class BodyDisplayBlock extends FaceAttachedHorizontalDirectionalBlo
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACE)) {
-            case FLOOR -> Shapes.or(Block.box(2, 0, 2, 14, 2, 14), Block.box(7, 2, 7, 9, 16, 9));
-            case CEILING -> Shapes.or(Block.box(2, 14, 2, 14, 16, 14), Block.box(7, 0, 7, 9, 14, 9));
-            case WALL -> switch (state.getValue(FACING)) {
-                case NORTH -> Shapes.or(Block.box(2, 2, 14, 14, 14, 16), Block.box(7, 7, 3, 9, 9, 14));
-                case SOUTH -> Shapes.or(Block.box(2, 2, 0, 14, 14, 2), Block.box(7, 7, 2, 9, 9, 13));
-                case WEST -> Shapes.or(Block.box(14, 2, 2, 16, 14, 14), Block.box(3, 7, 7, 14, 9, 9));
-                default -> Shapes.or(Block.box(0, 2, 2, 2, 14, 14), Block.box(2, 7, 7, 13, 9, 9));
-            };
-        };
+        return SHAPES.get(state.getValue(FACE)).get(state.getValue(FACING));
     }
 
     @Override
