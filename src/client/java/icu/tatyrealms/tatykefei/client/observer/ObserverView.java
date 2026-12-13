@@ -15,12 +15,12 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.contextualbar.ContextualBar;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState.HandRenderSelection;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
@@ -119,8 +119,7 @@ public final class ObserverView {
 
     public static Screen inventoryScreen(Screen screen) {
         AbstractClientPlayer player = target();
-        if (player == null || !(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)
-                || screen instanceof ObserverInventoryScreen observer && observer.getMenu() == player.inventoryMenu) {
+        if (player == null || !(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen)) {
             return screen;
         }
         updateInventory();
@@ -244,11 +243,11 @@ public final class ObserverView {
         }
         int left = (graphics.guiWidth() - 182) / 2;
         int top = graphics.guiHeight() - 29;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/experience_bar_background"),
+        graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/experience_bar_background"),
                 left, top, 182, 5);
         int progress = (int) (player.experienceProgress * 183.0F);
         if (progress > 0) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("hud/experience_bar_progress"),
+            graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/experience_bar_progress"),
                     182, 5, 0, 0, left, top, progress, 5);
         }
         if (player.experienceLevel > 0) {

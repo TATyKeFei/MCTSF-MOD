@@ -95,13 +95,13 @@ public final class FacePickerScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        BodyPreview.extractForColumn(graphics, parent.entityId(), width, height, width / 2 + 8, mouseX, mouseY);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
+        BodyPreview.extractForColumn(graphics, parent.entityId(), width, height, width / 2 + 8, graphics.mouseX(), graphics.mouseY());
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         int titleX = gridLeft + gridWidth / 2;
         graphics.centeredText(font, title, titleX, height / 2 - 116, 0xFFFFFFFF);
         if (pages > 1) {
@@ -112,7 +112,7 @@ public final class FacePickerScreen extends Screen {
             graphics.centeredText(font, Component.translatable("screen.tsf.face_unavailable"),
                     titleX, height / 2 - 100, 0xFFFF8080);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override

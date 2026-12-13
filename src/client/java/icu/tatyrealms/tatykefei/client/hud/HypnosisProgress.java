@@ -2,11 +2,9 @@ package icu.tatyrealms.tatykefei.client.hud;
 
 import icu.tatyrealms.tatykefei.item.TSFItems;
 import icu.tatyrealms.tatykefei.network.HypnosisProgressPayload;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 public final class HypnosisProgress {
     private static HypnosisProgressPayload progress;
@@ -37,14 +35,15 @@ public final class HypnosisProgress {
         }
     }
 
-    public static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+    public static void extract(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
         if (progress == null || client.level == null || client.player == null || !client.player.isUsingItem()
                 || !client.player.getUseItem().is(TSFItems.PHONE)) {
             return;
         }
-        float elapsed = progress.elapsed() + client.level.getGameTime() - receivedAt + delta.getGameTimeDeltaPartialTick(false);
-        float fraction = Mth.clamp(elapsed / progress.duration(), 0.0F, 1.0F);
+        float elapsed = progress.elapsed() + client.level.getGameTime() - receivedAt
+                + graphics.deltaTracker().getGameTimeDeltaPartialTick(false);
+        float fraction = Math.clamp(elapsed / progress.duration(), 0.0F, 1.0F);
         int barWidth = Math.min(180, graphics.guiWidth() - 24);
         int left = (graphics.guiWidth() - barWidth) / 2;
         int top = graphics.guiHeight() / 2 + 34;

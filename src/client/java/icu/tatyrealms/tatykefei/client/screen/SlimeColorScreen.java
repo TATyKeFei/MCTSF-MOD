@@ -58,7 +58,7 @@ public final class SlimeColorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xB5080C16);
         graphics.fill(left - 2, top - 2, left + 242, top + 152, 0xFF5575A2);
         graphics.fill(left, top, left + 240, top + 150, 0xFF101A2A);
@@ -67,7 +67,7 @@ public final class SlimeColorScreen extends Screen {
         String value = color.getValue();
         int preview = valid(value) ? Integer.parseInt(value.replace("#", ""), 16) : 0x555555;
         graphics.fill(left + 194, top + 44, left + 222, top + 64, 0xFF000000 | preview);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override

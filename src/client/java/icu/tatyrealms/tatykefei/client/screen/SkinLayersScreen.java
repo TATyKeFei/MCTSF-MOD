@@ -103,7 +103,7 @@ public final class SkinLayersScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xE0101A2A);
         graphics.centeredText(font, title, width / 2, top + 8, 0xFFE6F2FF);
         graphics.centeredText(font, Component.translatable("screen.tsf.skin_count", snapshot.layers().size(), snapshot.limit()),
@@ -123,7 +123,7 @@ public final class SkinLayersScreen extends Screen {
             }
         }
         graphics.centeredText(font, Component.literal(Integer.toString(page + 1)), width / 2, top + panelHeight - 67, 0xFFB5D6F4);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override

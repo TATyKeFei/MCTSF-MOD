@@ -37,7 +37,7 @@
     "player.LivingEntityUseAccessor"
   ],
   "mixins": [
-    "screen.InventoryScreenMixin"
+    "screen.EntityPortraitWidgetMixin"
   ],
   "injectors": {
     "defaultRequire": 1

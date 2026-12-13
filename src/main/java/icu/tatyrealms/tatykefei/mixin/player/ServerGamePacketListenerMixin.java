@@ -38,7 +38,7 @@ public abstract class ServerGamePacketListenerMixin {
     }
 
     @Inject(method = "performUnsignedChatCommand", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/commands/Commands;performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V"), cancellable = true)
+            target = "Lnet/minecraft/commands/Commands;performCommand(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/ParseBox$Result;Ljava/lang/String;)V"), cancellable = true)
     private void tsf$observerUnsignedCommand(String command, CallbackInfo callback) {
         if (!BodyManager.get().allowObserverCommand(player, command)) {
             callback.cancel();
@@ -46,7 +46,7 @@ public abstract class ServerGamePacketListenerMixin {
     }
 
     @Inject(method = "performSignedChatCommand", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/commands/Commands;performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V"), cancellable = true)
+            target = "Lnet/minecraft/commands/Commands;performCommand(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/ParseBox$Result;Ljava/lang/String;)V"), cancellable = true)
     private void tsf$observerSignedCommand(ServerboundChatCommandSignedPacket packet, LastSeenMessages lastSeen, CallbackInfo callback) {
         if (!BodyManager.get().allowObserverCommand(player, packet.command())) {
             callback.cancel();

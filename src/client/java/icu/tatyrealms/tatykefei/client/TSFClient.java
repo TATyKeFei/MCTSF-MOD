@@ -44,9 +44,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.special.SpecialModelRenderers;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -60,11 +62,14 @@ public final class TSFClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        MenuScreens.register(BodyInventoryMenu.TYPE, BodyInventoryScreen::new);
+        MenuScreens.ScreenConstructor<BodyInventoryMenu, BodyInventoryScreen> bodyInventoryScreen = BodyInventoryScreen::new;
+        Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(BodyInventoryMenu.TYPE),
+                bodyInventoryScreen);
         NeedsOfNatureClientCompat.initialize();
         PunchyClientCompat.initialize();
         PunchyMovesClientCompat.initialize();
-        SpecialModelRenderers.ID_MAPPER.put(TSF.id("skin_suit"), SkinSuitRenderer.Unbaked.CODEC);
+        Registry.register(BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, TSF.id("skin_suit"),
+                SkinSuitRenderer.Unbaked.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(AnimationPayload.TYPE, (payload, context) -> BodyAnimations.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(HypnosisProgressPayload.TYPE,
                 (payload, context) -> HypnosisProgress.receive(payload));

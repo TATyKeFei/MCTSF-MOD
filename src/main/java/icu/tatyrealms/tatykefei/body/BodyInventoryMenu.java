@@ -46,7 +46,7 @@ public final class BodyInventoryMenu extends AbstractContainerMenu {
                 }
             });
         }
-        addSlot(new Slot(container, Inventory.SLOT_OFFHAND, 80, 18) {
+        addSlot(new Slot(container, Inventory.SLOT_OFFHAND, 80, 18, Slot.Section.EQUIPMENT) {
             @Override
             public Identifier getNoItemIcon() {
                 return InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD;
@@ -54,11 +54,11 @@ public final class BodyInventoryMenu extends AbstractContainerMenu {
         });
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(container, 9 + row * 9 + column, 8 + column * 18, 36 + row * 18));
+                addSlot(new Slot(container, 9 + row * 9 + column, 8 + column * 18, 36 + row * 18, Slot.Section.CONTAINER));
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(container, column, 8 + column * 18, 90));
+            addSlot(new Slot(container, column, 8 + column * 18, 90, Slot.Section.CONTAINER));
         }
         addStandardInventorySlots(inventory, 8, 121);
     }

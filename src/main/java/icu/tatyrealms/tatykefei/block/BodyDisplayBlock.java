@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -49,7 +49,7 @@ public final class BodyDisplayBlock extends FaceAttachedHorizontalDirectionalBlo
     private static BodyDisplayBlock register() {
         ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, TSF.id("body_display"));
         return Registry.register(BuiltInRegistries.BLOCK, key, new BodyDisplayBlock(BlockBehaviour.Properties.of()
-                .setId(key).strength(2.0F).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
+                .setId(key).strength(2.0F).sound(BlockSoundSets.METAL).noOcclusion().pushReaction(PushReaction.IMMOVEABLE)));
     }
 
     private BodyDisplayBlock(Properties properties) {

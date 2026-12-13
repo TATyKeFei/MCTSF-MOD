@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
 import net.minecraft.core.component.DataComponentType;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.ItemStack;
 
@@ -33,14 +32,14 @@ final class ObserverHands {
             offHandItem = nextOffHand;
         }
         if (player.getControlledVehicle() instanceof AbstractBoat boat && (boat.getPaddleState(0) || boat.getPaddleState(1))) {
-            mainHandHeight = Mth.clamp(mainHandHeight - 0.4F, 0, 1);
-            offHandHeight = Mth.clamp(offHandHeight - 0.4F, 0, 1);
+            mainHandHeight = Math.clamp(mainHandHeight - 0.4F, 0.0F, 1.0F);
+            offHandHeight = Math.clamp(offHandHeight - 0.4F, 0.0F, 1.0F);
         } else {
             float swap = player.getItemSwapScale(1);
             float mainTarget = mainHandItem == nextMainHand ? swap * swap * swap : 0;
             float offTarget = offHandItem == nextOffHand ? 1 : 0;
-            mainHandHeight += Mth.clamp(mainTarget - mainHandHeight, -0.4F, 0.4F);
-            offHandHeight += Mth.clamp(offTarget - offHandHeight, -0.4F, 0.4F);
+            mainHandHeight += Math.clamp(mainTarget - mainHandHeight, -0.4F, 0.4F);
+            offHandHeight += Math.clamp(offTarget - offHandHeight, -0.4F, 0.4F);
         }
         if (mainHandHeight < 0.1F) {
             mainHandItem = nextMainHand;

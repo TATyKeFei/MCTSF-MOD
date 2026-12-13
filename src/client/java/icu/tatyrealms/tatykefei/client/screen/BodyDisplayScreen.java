@@ -193,15 +193,15 @@ public final class BodyDisplayScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        BodyPreview.extractForColumn(graphics, settings.entity(), width, height, columnLeft(), mouseX, mouseY);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
+        BodyPreview.extractForColumn(graphics, settings.entity(), width, height, columnLeft(), graphics.mouseX(), graphics.mouseY());
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.centeredText(font, title, columnLeft() + columnWidth() / 2, height / 2 - 116, 0xFFFFFFFF);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override

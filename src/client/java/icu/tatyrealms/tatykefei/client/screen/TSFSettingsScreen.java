@@ -121,12 +121,12 @@ public final class TSFSettingsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xE0101A2A);
         int top = Math.max(0, (height - 30 - 11 * rowStep) / 2);
         graphics.centeredText(font, title, width / 2, top + 4, 0xFFE6F2FF);
         graphics.centeredText(font, status, width / 2, top + 14, 0xFFB5D6F4);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override

@@ -3,10 +3,10 @@ package icu.tatyrealms.tatykefei.command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import icu.tatyrealms.tatykefei.body.BodyManager;
 import java.util.concurrent.RejectedExecutionException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.permissions.Permissions;
 import org.slf4j.LoggerFactory;
 
 public final class StorageCommand {
@@ -18,7 +18,7 @@ public final class StorageCommand {
     public static LiteralArgumentBuilder<CommandSourceStack> create() {
         StorageCommand command = new StorageCommand();
         return Commands.literal("storage")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("export")
                         .executes(context -> command.export(context.getSource(), false))
                         .then(Commands.literal("all").executes(context -> command.export(context.getSource(), true))));

@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.dispenser.DispenseBehaviorIds;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -27,7 +28,6 @@ import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.SplashPotionItem;
 import net.minecraft.world.item.LingeringPotionItem;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -51,7 +51,8 @@ public final class TSFItems {
             .component(DataComponents.ATTACK_RANGE, new AttackRange(0.0F, 3.0F, 0.0F, 3.0F, 0.0F, 1.0F))
             // 铁砧修复使用紫水晶碎片
             .repairable(Items.AMETHYST_SHARD)));
-    public static final Item SKIN_SUIT = register("skin_suit", SkinSuitItem::new);
+    public static final Item SKIN_SUIT = register("skin_suit", properties -> new SkinSuitItem(
+            properties.dispensed(AccessoryDispenserBehavior.ACCESSORY)));
     public static final Item EMPTY_BODY = register("empty_body", EmptyBodyItem::new);
     public static final Item BODY_DISPLAY = register("body_display", properties -> new net.minecraft.world.item.BlockItem(
             BodyDisplayBlock.INSTANCE, properties.stacksTo(64).component(DataComponents.LORE,
@@ -60,17 +61,26 @@ public final class TSFItems {
     public static final Item SOUL_PROJECTION_POTION = register("soul_projection_potion", properties -> new BodyPotionItem(properties, false));
     public static final Item PERSONALITY_EXPULSION_POTION = register("personality_expulsion_potion", properties -> new BodyPotionItem(properties, true));
     public static final Item LATEX_POTION = register("latex_potion", LatexPotionItem::new);
-    public static final Item LATEX_SPLASH_POTION = register("latex_splash_potion", LatexSplashPotionItem::new);
-    public static final Item LATEX_LINGERING_POTION = register("latex_lingering_potion", LatexLingeringPotionItem::new);
+    public static final Item LATEX_SPLASH_POTION = register("latex_splash_potion", properties -> new LatexSplashPotionItem(
+            properties.dispensed(DispenseBehaviorIds.THROWN_POTION)));
+    public static final Item LATEX_LINGERING_POTION = register("latex_lingering_potion", properties -> new LatexLingeringPotionItem(
+            properties.dispensed(DispenseBehaviorIds.THROWN_POTION)));
     public static final Item LATEX_ARROW = register("latex_arrow", properties -> new ArrowItem(
-            LatexPotions.properties(properties.stacksTo(64)).component(DataComponents.POTION_DURATION_SCALE, 0.125F)));
-    public static final Item SOUL_PROJECTION_SPLASH_POTION = register("soul_projection_splash_potion", properties -> new BodySplashPotionItem(properties, false));
-    public static final Item PERSONALITY_EXPULSION_SPLASH_POTION = register("personality_expulsion_splash_potion", properties -> new BodySplashPotionItem(properties, true));
-    public static final Item SOUL_PROJECTION_LINGERING_POTION = register("soul_projection_lingering_potion", properties -> new BodyLingeringPotionItem(properties, false));
-    public static final Item PERSONALITY_EXPULSION_LINGERING_POTION = register("personality_expulsion_lingering_potion", properties -> new BodyLingeringPotionItem(properties, true));
-    public static final Item SOUL_PROJECTION_ARROW = register("soul_projection_arrow", properties -> new ArrowItem(potionProperties(properties.stacksTo(64), false).component(DataComponents.POTION_DURATION_SCALE, 0.125F)));
-    public static final Item PERSONALITY_EXPULSION_ARROW = register("personality_expulsion_arrow", properties -> new ArrowItem(potionProperties(properties.stacksTo(64), true).component(DataComponents.POTION_DURATION_SCALE, 0.125F)));
-    public static final Item ZIPPER = register("zipper", ZipperItem::new);
+            arrowProperties(LatexPotions.properties(properties))));
+    public static final Item SOUL_PROJECTION_SPLASH_POTION = register("soul_projection_splash_potion", properties -> new BodySplashPotionItem(
+            properties.dispensed(DispenseBehaviorIds.THROWN_POTION), false));
+    public static final Item PERSONALITY_EXPULSION_SPLASH_POTION = register("personality_expulsion_splash_potion", properties -> new BodySplashPotionItem(
+            properties.dispensed(DispenseBehaviorIds.THROWN_POTION), true));
+    public static final Item SOUL_PROJECTION_LINGERING_POTION = register("soul_projection_lingering_potion", properties -> new BodyLingeringPotionItem(
+            properties.dispensed(DispenseBehaviorIds.THROWN_POTION), false));
+    public static final Item PERSONALITY_EXPULSION_LINGERING_POTION = register("personality_expulsion_lingering_potion", properties -> new BodyLingeringPotionItem(
+            properties.dispensed(DispenseBehaviorIds.THROWN_POTION), true));
+    public static final Item SOUL_PROJECTION_ARROW = register("soul_projection_arrow", properties -> new ArrowItem(
+            arrowProperties(potionProperties(properties, false))));
+    public static final Item PERSONALITY_EXPULSION_ARROW = register("personality_expulsion_arrow", properties -> new ArrowItem(
+            arrowProperties(potionProperties(properties, true))));
+    public static final Item ZIPPER = register("zipper", properties -> new ZipperItem(
+            properties.dispensed(AccessoryDispenserBehavior.ACCESSORY)));
     public static final Item BOTTLED_SLIME = register("bottled_slime", BottledSlimeItem::new);
 
     private TSFItems() {
@@ -94,6 +104,7 @@ public final class TSFItems {
     }
 
     public static void initialize() {
+        AccessoryDispenserBehavior.initialize();
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, TSF.id("main"), FabricCreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.tsf"))
                 .icon(() -> {
@@ -144,14 +155,11 @@ public final class TSFItems {
             entries.accept(PERSONALITY_EXPULSION_ARROW);
             entries.accept(LATEX_ARROW);
         });
-        for (Item item : List.of(SOUL_PROJECTION_SPLASH_POTION, PERSONALITY_EXPULSION_SPLASH_POTION,
-                SOUL_PROJECTION_LINGERING_POTION, PERSONALITY_EXPULSION_LINGERING_POTION,
-                SOUL_PROJECTION_ARROW, PERSONALITY_EXPULSION_ARROW,
-                LATEX_SPLASH_POTION, LATEX_LINGERING_POTION, LATEX_ARROW)) {
-            DispenserBlock.registerProjectileBehavior(item);
-        }
-        DispenserBlock.registerBehavior(SKIN_SUIT, new AccessoryDispenserBehavior());
-        DispenserBlock.registerBehavior(ZIPPER, new AccessoryDispenserBehavior());
+    }
+
+    private static Item.Properties arrowProperties(Item.Properties properties) {
+        return properties.stacksTo(64).dispensed(DispenseBehaviorIds.DEFAULT_PROJECTILE)
+                .component(DataComponents.POTION_DURATION_SCALE, 0.125F);
     }
 
     private static Item.Properties potionProperties(Item.Properties properties, boolean expulsion) {

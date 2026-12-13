@@ -76,6 +76,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.CommonColors;
 import net.minecraft.util.Prediction;
 import net.minecraft.util.StringUtil;
 import net.minecraft.util.Util;
@@ -809,7 +810,7 @@ public final class BodyManager {
                 || !player.hasLineOfSight(target)) {
             return true;
         }
-        int color = dye.getTextureDiffuseColor() & 0xFFFFFF;
+        int color = CommonColors.TEXTURE_TINT_COLORS.pick(dye) & 0xFFFFFF;
         if (!java.util.Objects.equals(state(target).slimeColor, color)) {
             state(target).slimeColor = color;
             if (!player.hasInfiniteMaterials()) {

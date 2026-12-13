@@ -17,7 +17,6 @@ import icu.tatyrealms.tatykefei.item.LatexBrewingRecipe;
 import icu.tatyrealms.tatykefei.item.LatexArrowRecipe;
 import icu.tatyrealms.tatykefei.item.BodyRegenerationTotemRecipe;
 import icu.tatyrealms.tatykefei.command.StorageCommand;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import icu.tatyrealms.tatykefei.network.Action;
 import icu.tatyrealms.tatykefei.network.ActionPayload;
 import icu.tatyrealms.tatykefei.network.AnimationPayload;
@@ -58,8 +57,10 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -357,9 +358,9 @@ public final class TSF implements ModInitializer {
                             return 1;
                         }))
                         .then(Commands.literal("color")
-                                .then(Commands.argument("hex", StringArgumentType.word()).executes(context -> {
+                                .then(Commands.argument("hex", StringArgument.word()).executes(context -> {
                                     BodyManager.get().handle(context.getSource().getPlayerOrException(),
-                                            new ActionPayload(Action.SLIME_COLOR, StringArgumentType.getString(context, "hex")));
+                                            new ActionPayload(Action.SLIME_COLOR, StringArgument.getString(context, "hex")));
                                     return 1;
                                 })))
                         .then(Commands.literal("undress").executes(context -> {
@@ -375,7 +376,7 @@ public final class TSF implements ModInitializer {
                             return 1;
                         }))
                         .then(Commands.literal("config")
-                                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                 .then(Commands.literal("reload").executes(context -> {
                                     try {
                                         boolean previousSkinLookup = TSFServerConfig.get().clientSkinLookup;
@@ -392,7 +393,7 @@ public final class TSF implements ModInitializer {
                                     }
                                 })))
                         .then(Commands.literal("kit")
-                                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     for (var item : new net.minecraft.world.item.Item[]{TSFItems.PHONE, TSFItems.SKIN_KNIFE,
@@ -408,7 +409,7 @@ public final class TSF implements ModInitializer {
                         .then(GiveCommand.create())
                         .then(StorageCommand.create())
                         .then(Commands.literal("recover")
-                                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                 .executes(context -> {
                                     BodyManager.get().recover(context.getSource().getPlayerOrException());
                                     return 1;

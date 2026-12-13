@@ -16,7 +16,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
@@ -196,15 +196,15 @@ public final class PhoneScreen extends Screen {
         speech.active = inRange && form == Form.HUMAN;
         speak.active = speech.active && speechCooldown == 0 && !speech.getValue().isBlank();
         VisualState visual = TSFClient.visual(minecraft.player.getUUID());
-        observerChat.visible = form == Form.HUMAN;
+        observerChat.setVisible(form == Form.HUMAN);
         observerChat.active = free && visual != null && visual.controllingObservers();
         observerChat.setMessage(Component.translatable(visual != null && visual.observerChatPrivate()
                 ? "screen.tsf.observer_chat_private" : "screen.tsf.observer_chat_public"));
-        slimeColors.visible = form == Form.SLIME;
+        slimeColors.setVisible(form == Form.SLIME);
         slimeColors.active = free;
         boolean recovery = visual != null && visual.skinRecoverySeconds() >= 0;
-        leave.visible = visual != null && (visual.zipperControl() || recovery);
-        leave.active = recovery ? visual.skinRecoverySeconds() == 0 : free && leave.visible;
+        leave.setVisible(visual != null && (visual.zipperControl() || recovery));
+        leave.active = recovery ? visual.skinRecoverySeconds() == 0 : free && leave.isVisible();
         leave.setMessage(recovery ? Component.translatable(visual.skinRecoverySeconds() == 0
                 ? "screen.tsf.restore_skin" : "screen.tsf.restore_skin_wait", visual.skinRecoverySeconds())
                 : Component.translatable("screen.tsf.leave_zipper"));
@@ -228,7 +228,7 @@ public final class PhoneScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         panel(graphics, left, top, panelWidth, panelHeight);
         graphics.text(font, title, left + 12, top + 10, TEXT_COLOR, false);
         text(graphics, Component.translatable("screen.tsf.hypnotized_players"), left + 12, top + 28, modelWidth);
@@ -238,9 +238,9 @@ public final class PhoneScreen extends Screen {
         inset(graphics, left + 12, previewTop, modelWidth, previewBottom - previewTop);
         Player target = selectedPlayer();
         if (target != null) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left + 14, previewTop + 2,
+            EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics, left + 14, previewTop + 2,
                     left + modelWidth + 10, previewBottom - 2, Math.max(16, (previewBottom - previewTop - 8) * 5 / 11),
-                    0.0625F, mouseX, mouseY, target);
+                    0.0625F, target);
             VisualState visual = TSFClient.visual(target.getUUID());
             centeredText(graphics, Component.literal(visual == null ? target.getGameProfile().name() : visual.bodyName()),
                     left + 12, previewBottom + 4, modelWidth);
@@ -266,19 +266,19 @@ public final class PhoneScreen extends Screen {
                 y += font.lineHeight;
             }
         }
-        if (slimeColors.visible || leave.visible) {
+        if (slimeColors.isVisible() || leave.isVisible()) {
             graphics.fill(left + 12, footerY - 6, left + panelWidth - 12, footerY - 5, 0xFF8B8B8B);
             graphics.fill(left + 12, footerY - 5, left + panelWidth - 12, footerY - 4, 0xFFFFFFFF);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private void text(GuiGraphicsExtractor graphics, Component label, int x, int y, int maxWidth) {
-        graphics.text(font, font.substrByWidth(label, maxWidth).getString(), x, y, TEXT_COLOR, false);
+        graphics.text(font, font.plainSubstrByWidth(label.getString(), maxWidth), x, y, TEXT_COLOR, false);
     }
 
     private void centeredText(GuiGraphicsExtractor graphics, Component label, int x, int y, int maxWidth) {
-        String text = font.substrByWidth(label, maxWidth).getString();
+        String text = font.plainSubstrByWidth(label.getString(), maxWidth);
         graphics.text(font, text, x + (maxWidth - font.width(text)) / 2, y, TEXT_COLOR, false);
     }
 

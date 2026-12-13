@@ -1,7 +1,6 @@
 package icu.tatyrealms.tatykefei.command;
 
 import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -15,13 +14,14 @@ import java.util.UUID;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.Prediction;
 import org.slf4j.LoggerFactory;
 
@@ -31,7 +31,7 @@ public final class GiveCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> create() {
         return Commands.literal("give")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 // 保留玩家名、UUID 和在线玩家选择器，以及可选的收件人。
                 .then(Commands.literal("body").then(Commands.argument("player", EntityArgument.entity())
                         .executes(context -> execute(context, context.getSource().getPlayerOrException(), 0, TSFItems.EMPTY_BODY))
@@ -45,12 +45,12 @@ public final class GiveCommand {
 
     private static LiteralArgumentBuilder<CommandSourceStack> potionBranch(String name, Item item) {
         return Commands.literal(name).then(Commands.argument("player", EntityArgument.entity())
-                .then(Commands.argument("level", IntegerArgumentType.integer(1, LatexPotions.MAX_LEVEL))
+                .then(Commands.argument("level", IntegerArgument.integer(1, LatexPotions.MAX_LEVEL))
                         .executes(context -> execute(context, context.getSource().getPlayerOrException(),
-                                IntegerArgumentType.getInteger(context, "level"), item))
+                                IntegerArgument.getInteger(context, "level"), item))
                         .then(Commands.argument("recipient", EntityArgument.player()).executes(context ->
                                 execute(context, EntityArgument.getPlayer(context, "recipient"),
-                                        IntegerArgumentType.getInteger(context, "level"), item)))));
+                                        IntegerArgument.getInteger(context, "level"), item)))));
     }
 
     private static int execute(CommandContext<CommandSourceStack> context, ServerPlayer recipient, int latexLevel, Item item) throws CommandSyntaxException {

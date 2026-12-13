@@ -2,7 +2,6 @@ package icu.tatyrealms.tatykefei.client.mixin.render;
 
 import icu.tatyrealms.tatykefei.client.observer.ObserverView;
 import icu.tatyrealms.tatykefei.client.hud.HypnosisProgress;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.world.entity.player.Player;
@@ -24,14 +23,14 @@ public abstract class HudMixin {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void tsf$hypnosisProgress(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo callback) {
+    private void tsf$hypnosisProgress(GuiGraphicsExtractor graphics, CallbackInfo callback) {
         if (!((Hud) (Object) this).isHidden()) {
-            HypnosisProgress.extract(graphics, delta);
+            HypnosisProgress.extract(graphics);
         }
     }
 
     @Shadow
-    protected abstract void extractItemHotbar(GuiGraphicsExtractor graphics, DeltaTracker delta);
+    protected abstract void extractItemHotbar(GuiGraphicsExtractor graphics);
 
     @Shadow
     protected abstract void extractPlayerHealth(GuiGraphicsExtractor graphics);
@@ -40,10 +39,10 @@ public abstract class HudMixin {
     protected abstract void extractVehicleHealth(GuiGraphicsExtractor graphics);
 
     @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"), cancellable = true)
-    private void tsf$observerHotbar(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo callback) {
+    private void tsf$observerHotbar(GuiGraphicsExtractor graphics, CallbackInfo callback) {
         if (ObserverView.target() != null) {
             ObserverView.updateInventory();
-            extractItemHotbar(graphics, delta);
+            extractItemHotbar(graphics);
             extractPlayerHealth(graphics);
             extractVehicleHealth(graphics);
             ObserverView.extractExperience(graphics);
